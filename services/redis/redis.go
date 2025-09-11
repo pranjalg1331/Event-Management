@@ -191,7 +191,7 @@ func CancelReservation(reservationID string, userID uint) error {
 
 // RunJanitor periodically checks for expired reservations and cancels them
 func RunJanitor() {
-    ticker := time.NewTicker(1 * time.Minute)
+    ticker := time.NewTicker(24 * time.Hour)
     defer ticker.Stop()
 
     for range ticker.C {
