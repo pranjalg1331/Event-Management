@@ -92,7 +92,7 @@ func applyPricingRules(e models.Event, utilization float64,isPopular bool) float
 
 // services/pricing.go
 func StartPriceScheduler(db *gorm.DB) {
-    ticker := time.NewTicker(24 * time.Hour)
+    ticker := time.NewTicker(6 * time.Hour)
     go func() {
         for {
             <-ticker.C
