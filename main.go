@@ -3,6 +3,8 @@ package main
 import (
 	"log"
 	"os"
+	"time"
+	"github.com/joho/godotenv"
 
 	"github.com/gin-gonic/gin"
 	"github.com/pranjalg1331/event-management/handlers"
@@ -15,11 +17,15 @@ import (
 )
 
 func main() {
+	
+	if err := godotenv.Load(); err != nil {
+        log.Println("No .env file found, using system environment variables")
+    }
+
 	// ------------------------
 	// 1️⃣ Connect to PostgreSQL
 	// ------------------------
 	dsn:=os.Getenv("DATABASE_URL")
-	// dsn := "postgresql://postgres.qgrxoecdmlwdgoslzdje:event%40123@aws-1-ap-south-1.pooler.supabase.com:5432/postgres"
 	db, err := gorm.Open(postgres.Open(dsn), &gorm.Config{})
 	if err != nil {
 		log.Fatal("failed to connect database:", err)
@@ -58,9 +64,10 @@ func main() {
 	r := gin.Default()
 
 	// Public auth routes
+	r.Use(middleware.RateLimitMiddleware(2,time.Minute)) 
 	r.POST("/register", handlers.Register)
 	r.POST("/login", handlers.Login)
-
+	
 	// Protected routes
 	auth := r.Group("/")
 	auth.Use(middleware.AuthMiddleware())
@@ -71,8 +78,8 @@ func main() {
 		auth.POST("/bookings/:id/cancel", handlers.CancelBooking)
 		auth.GET("/bookings", handlers.GetBookingHistory)
 		auth.POST("/reservations/:id/confirm", handlers.ConfirmReservation)
-		admin := r.Group("/admin")
-		admin.Use(middleware.AuthMiddleware(), middleware.AdminMiddleware()) // JWT + role check
+		admin := auth.Group("/admin")
+		admin.Use(middleware.AdminMiddleware()) // JWT + role check
 		{
 			admin.POST("/events", handlers.CreateEvent)
 			admin.PUT("/events/:id", handlers.UpdateEvent)

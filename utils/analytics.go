@@ -50,36 +50,18 @@ func GetMostPopularEvents(db *gorm.DB) ([]PopularEventResponse, error) {
 
 // Capacity utilization per event
 func GetCapacityUtilization(db *gorm.DB) ([]UtilizationResponse, error) {
-    var events []models.Event
-    if err := db.Find(&events).Error; err != nil {
-        return nil, err
-    }
-
-    utilization := make([]UtilizationResponse, 0, len(events))
-    for _, e := range events {
-        var booked int64
-        if err := db.Model(&models.Booking{}).
-            Where("event_id = ? AND status = ?", e.ID, models.BookingConfirmed).
-            Count(&booked).Error; err != nil {
-            return nil, err
-        }
-
-        percent := 0.0
-        if e.Capacity > 0 {
-            percent = (float64(booked) / float64(e.Capacity)) * 100
-        }
-
-        utilization = append(utilization, UtilizationResponse{
-            EventID:     e.ID,
-            Name:        e.Name,
-            Capacity:    e.Capacity,
-            Booked:      booked,
-            Utilization: percent,
-        })
-    }
-
-    return utilization, nil
+    var results []UtilizationResponse
+    err := db.Table("events").
+        Select(`events.id as event_id, events.name,
+                events.capacity,
+                COUNT(bookings.id) as booked,
+                (COUNT(bookings.id) * 100.0 / NULLIF(events.capacity, 0)) as utilization`).
+        Joins("LEFT JOIN bookings ON events.id = bookings.event_id AND bookings.status = ?", models.BookingConfirmed).
+        Group("events.id").
+        Scan(&results).Error
+    return results, err
 }
+
 
 // Cancellation rates
 func GetCancellationRates(db *gorm.DB) (CancellationRateResponse, error) {

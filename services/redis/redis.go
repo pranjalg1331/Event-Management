@@ -16,10 +16,20 @@ import (
 var rdb *redis.Client
 var ctx = context.Background()
 
+func RDB() *redis.Client {
+	return rdb
+}
+
+func Ctx() context.Context {
+	return ctx
+}
+
+
 var (
     ErrNotFound      = errors.New("reservation not found")
     ErrNotAuthorized = errors.New("not authorized")
     ErrExpired       = errors.New("reservation expired")
+    ErrSoldOut       = errors.New("sold_out")
 )
 
 // InitRedis initializes Upstash Redis client with TLS
@@ -35,7 +45,7 @@ func InitRedis(url, password string) {
 	})
 	
 	// Test connection with timeout
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 	
 	if err := rdb.Ping(ctx).Err(); err != nil {
@@ -64,9 +74,14 @@ func ReserveSeat(eventID uint, userID uint, ttl time.Duration, idempotencyKey st
     expiresAt := time.Now().Add(ttl).Unix()
 
     script := `
+    local existing = redis.call('GET', KEYS[4])
+    if existing then
+        local exp = redis.call('HGET', 'reservation:' .. existing, 'expires_at')
+        return {existing, exp}
+    end
     local avail = redis.call('GET', KEYS[1])
     if not avail or tonumber(avail) <= 0 then
-        return redis.error_reply('sold_out')
+        return 'SOLD_OUT'
     end
     redis.call('DECR', KEYS[1])
     redis.call('HSET', KEYS[2],
@@ -88,6 +103,10 @@ func ReserveSeat(eventID uint, userID uint, ttl time.Duration, idempotencyKey st
         idempotencyKey,
         resID,
     ).Result()
+
+    if result == "SOLD_OUT" {
+        return "", time.Time{}, ErrSoldOut
+    }
 
     if err != nil {
         return "", time.Time{}, err

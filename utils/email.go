@@ -5,15 +5,15 @@ import (
     "fmt"
     "html/template"
     "net/smtp"
-    "os"
+    // "os"
 )
 
 // SendEmail sends a simple text or HTML email using SMTP
 func SendEmail(to string, subject string, body string, isHTML bool) error {
     smtpHost := "smtp.gmail.com"
     smtpPort := "587"
-    smtpUser :=	os.Getenv("ADMIN_EMAIL")
-    smtpPass := os.Getenv("ADMIN_EMAIL_PASSWORD")
+    smtpUser :=	"pranjaloff13@gmail.com"
+    smtpPass := "xdur vewx xbva ozmd" 
 
     var contentType string
     if isHTML {

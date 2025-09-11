@@ -43,7 +43,9 @@ func AdjustEventPrices(db *gorm.DB) error {
 	for _, e := range events {
 		util := utilMap[e.ID] // 0 if not found
 		newPrice := applyPricingRules(e, util, popularMap[e.ID])
-
+		if newPrice < e.BasePrice {
+			newPrice = e.BasePrice // never go below base price
+		}
 		// Update only if price changed
 		if fmt.Sprintf("%.2f", newPrice) != fmt.Sprintf("%.2f", e.Price) {
 			if err := db.Model(&models.Event{}).
