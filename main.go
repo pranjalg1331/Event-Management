@@ -8,7 +8,8 @@ import (
 	"github.com/pranjalg1331/event-management/handlers"
 	"github.com/pranjalg1331/event-management/middleware"
 	"github.com/pranjalg1331/event-management/models"
-	redisclient "github.com/pranjalg1331/event-management/redis"
+	"github.com/pranjalg1331/event-management/services"
+	redisclient "github.com/pranjalg1331/event-management/services/redis"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 )
@@ -17,7 +18,8 @@ func main() {
 	// ------------------------
 	// 1️⃣ Connect to PostgreSQL
 	// ------------------------
-	dsn := ""
+	dsn:=os.Getenv("DATABASE_URL")
+	// dsn := "postgresql://postgres.qgrxoecdmlwdgoslzdje:event%40123@aws-1-ap-south-1.pooler.supabase.com:5432/postgres"
 	db, err := gorm.Open(postgres.Open(dsn), &gorm.Config{})
 	if err != nil {
 		log.Fatal("failed to connect database:", err)
@@ -37,8 +39,6 @@ func main() {
 	redisURL := os.Getenv("UPSTASH_REDIS_URL")
 	redisPassword := os.Getenv("UPSTASH_REDIS_PASSWORD")
 	
-	// Fallback to hardcoded values (not recommended for production)
-
 	
 	if redisURL == "" || redisPassword == "" {
 		log.Fatal("Please set UPSTASH_REDIS_URL and UPSTASH_REDIS_PASSWORD environment variables")
@@ -49,6 +49,8 @@ func main() {
 
 	// run periodic check for expired reservations
 	go redisclient.RunJanitor()
+
+	services.StartPriceScheduler(db)
 
 	// ------------------------
 	// 3️⃣ Setup Gin routes

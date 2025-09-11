@@ -4,56 +4,54 @@ import (
     "time"
 )
 
-// --- Role constants for safety in code ---
+// Role constants
 const (
     RoleUser  = "user"
     RoleAdmin = "admin"
 )
 
-// --- Booking status constants ---
+// Booking status constants
 const (
-    BookingActive   = "active"
-    BookingCanceled = "canceled"
+    BookingActive    = "active"
+    BookingCanceled  = "canceled"
     BookingConfirmed = "confirmed"
 )
 
-// User represents a platform user (attendee/admin)
+// User model
 type User struct {
     ID        uint      `gorm:"primaryKey"`
     Name      string    `gorm:"size:100;not null"`
-    Email     string    `gorm:"uniqueIndex;not null"`
+    Email     string    `gorm:"uniqueIndex;not null"` // keep unique index for auth
     Password  string    `gorm:"not null"`
-    Role      string    `gorm:"type:varchar(20);not null;default:'user'"` // 'user' or 'admin'
+    Role      string    `gorm:"type:varchar(20);not null;default:'user'"`
     CreatedAt time.Time
     UpdatedAt time.Time
     Bookings []Booking
 }
 
-// Event represents an event
+// Event model
 type Event struct {
     ID          uint      `gorm:"primaryKey"`
     Name        string    `gorm:"size:200;not null"`
     Venue       string    `gorm:"size:200;not null"`
-    StartTime   time.Time `gorm:"not null"`
+    StartTime   time.Time `gorm:"not null;index"` // index for upcoming/browse
     EndTime     time.Time `gorm:"not null"`
     Capacity    uint      `gorm:"not null"`
-    BookedCount uint      `gorm:"default:0"` // track booked seats
+    BookedCount uint      `gorm:"default:0"` // do NOT index (write-hot)
     Version     int       `gorm:"default:1"`
-
+    Price       float64   `gorm:"not null;default:100"`
     CreatedAt time.Time
     UpdatedAt time.Time
 
     Bookings []Booking
-
-
 }
 
-// Booking represents a user's ticket booking for an event
+// Booking model
 type Booking struct {
     ID        uint      `gorm:"primaryKey"`
-    UserID    uint      `gorm:"not null;index"`
-    EventID   uint      `gorm:"not null;index"`
-    Status    string    `gorm:"type:varchar(20);not null;default:'active'"` // 'active' or 'canceled'
+    UserID    uint      `gorm:"not null;index;uniqueIndex:idx_user_event"` // indexed & part of composite unique
+    EventID   uint      `gorm:"not null;index;uniqueIndex:idx_user_event"` // indexed & part of composite unique
+    Status    string    `gorm:"type:varchar(20);not null;default:'active'"`
     CreatedAt time.Time
     UpdatedAt time.Time
 

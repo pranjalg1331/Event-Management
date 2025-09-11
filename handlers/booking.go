@@ -1,16 +1,16 @@
 package handlers
 
 import (
-
+	"fmt"
 	"net/http"
 	"strconv"
 	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/pranjalg1331/event-management/models"
+	redisclient "github.com/pranjalg1331/event-management/services/redis"
+	"github.com/pranjalg1331/event-management/utils"
 	"gorm.io/gorm"
-    redisclient "github.com/pranjalg1331/event-management/redis"
-
 )
 
 type BookingRequest struct {
@@ -112,10 +112,25 @@ func ConfirmReservation(c *gin.Context) {
             return
         }
 
+        // ✅ Send confirmation email (async recommended)
+        go func(b models.Booking, e models.Event) {
+            var user models.User
+            if err := db.First(&user, userID).Error; err != nil {
+                c.JSON(http.StatusNotFound, gin.H{"error": "user not found"})
+                return
+            }
+
+            if err := utils.SendBookingConfirmationEmail(user.Email, user.Name, b.ID, e.Name); err != nil {
+                fmt.Println("Failed to send booking email:", err)
+            }
+        }(booking, event)
+
+
         // ✅ Return confirmed booking
         c.JSON(http.StatusOK, booking)
         return
     }
+    
 
     // failed after retries
     c.JSON(http.StatusConflict, gin.H{"error": "could not confirm due to high concurrency, try again"})

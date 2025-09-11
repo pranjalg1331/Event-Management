@@ -7,93 +7,48 @@ import (
 
     "github.com/gin-gonic/gin"
     "github.com/pranjalg1331/event-management/models"
-    redisclient "github.com/pranjalg1331/event-management/redis"
+    redisclient "github.com/pranjalg1331/event-management/services/redis"
+    "github.com/pranjalg1331/event-management/utils"
 )
 
-// AnalyticsResponse defines the response structure for admin analytics
 type AnalyticsResponse struct {
-    TotalBookings      int64                   `json:"total_bookings"`
-    MostPopularEvents  []PopularEventResponse  `json:"most_popular_events"`
-    CapacityUtilization []UtilizationResponse  `json:"capacity_utilization"`
+    TotalBookings       int64                   `json:"total_bookings"`
+    MostPopularEvents   []utils.PopularEventResponse  `json:"most_popular_events"`
+    CapacityUtilization []utils.UtilizationResponse   `json:"capacity_utilization"`
+    CancellationRates   utils.CancellationRateResponse `json:"cancellation_rates"`
 }
 
-// PopularEventResponse holds event popularity stats
-type PopularEventResponse struct {
-    EventID   uint   `json:"event_id"`
-    Name      string `json:"name"`
-    Bookings  int64  `json:"bookings"`
-}
 
-// UtilizationResponse holds capacity utilization per event
-type UtilizationResponse struct {
-    EventID    uint    `json:"event_id"`
-    Name       string  `json:"name"`
-    Capacity   uint    `json:"capacity"`
-    Booked     int64   `json:"booked"`
-    Utilization float64 `json:"utilization_percent"`
-}
-
-// GetAnalytics returns overall booking analytics (admin only)
 func GetAnalytics(c *gin.Context) {
-    // --- 1. Total active bookings ---
-    var totalBookings int64
-    if err := db.Model(&models.Booking{}).
-        Where("status = ?", models.BookingConfirmed).
-        Count(&totalBookings).Error; err != nil {
+    totalBookings, err := utils.GetTotalBookings(db)
+    if err != nil {
         c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to fetch total bookings"})
         return
     }
 
-    // --- 2. Most popular events ---
-    var popular []PopularEventResponse
-    if err := db.Table("bookings").
-        Select("events.id as event_id, events.name as name, COUNT(bookings.id) as bookings").
-        Joins("JOIN events ON bookings.event_id = events.id").
-        Where("bookings.status = ?", models.BookingConfirmed).
-        Group("events.id, events.name").
-        Order("bookings DESC").
-        Limit(5).
-        Scan(&popular).Error; err != nil {
+    popular, err := utils.GetMostPopularEvents(db)
+    if err != nil {
         c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to fetch popular events"})
         return
     }
 
-    // --- 3. Capacity utilization ---
-    var events []models.Event
-    if err := db.Find(&events).Error; err != nil {
-        c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to fetch events"})
+    utilization, err := utils.GetCapacityUtilization(db)
+    if err != nil {
+        c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to fetch utilization"})
         return
     }
 
-    utilization := make([]UtilizationResponse, 0, len(events))
-    for _, e := range events {
-        var booked int64
-        if err := db.Model(&models.Booking{}).
-            Where("event_id = ? AND status = ?", e.ID, models.BookingConfirmed).
-            Count(&booked).Error; err != nil {
-            c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to count bookings"})
-            return
-        }
-
-        percent := 0.0
-        if e.Capacity > 0 {
-            percent = (float64(booked) / float64(e.Capacity)) * 100
-        }
-
-        utilization = append(utilization, UtilizationResponse{
-            EventID:    e.ID,
-            Name:       e.Name,
-            Capacity:   e.Capacity,
-            Booked:     booked,
-            Utilization: percent,
-        })
+    cancellationRates, err := utils.GetCancellationRates(db)
+    if err != nil {
+        c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to fetch cancellation rates"})
+        return
     }
 
-    // --- Final response ---
     c.JSON(http.StatusOK, AnalyticsResponse{
-        TotalBookings:      totalBookings,
-        MostPopularEvents:  popular,
+        TotalBookings:       totalBookings,
+        MostPopularEvents:   popular,
         CapacityUtilization: utilization,
+        CancellationRates:   cancellationRates,
     })
 }
 
