@@ -4,15 +4,10 @@ package main
 import (
 	"log"
 	"os"
-
-	"github.com/joho/godotenv"
 	redisclient "github.com/pranjalg1331/event-management/services/redis"
 )
 
 func main() {
-	if err := godotenv.Load(); err != nil {
-		log.Println("No .env file found, using system environment variables")
-	}
 
 	redisURL := os.Getenv("UPSTASH_REDIS_URL")
 	redisPassword := os.Getenv("UPSTASH_REDIS_PASSWORD")
