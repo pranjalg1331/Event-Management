@@ -58,7 +58,7 @@ func main() {
 	r := gin.Default()
 
 	// Public auth routes
-	r.Use(middleware.RateLimitMiddleware(2,time.Minute)) 
+	r.Use(middleware.RateLimitMiddleware(10,time.Minute)) 
 	r.POST("/register", handlers.Register)
 	r.POST("/login", handlers.Login)
 	
@@ -68,6 +68,7 @@ func main() {
 
 	{
 		auth.GET("/events", handlers.GetEvents)
+		auth.GET("/events/popular", handlers.GetPopularEvents)
 		auth.POST("/events/:id/book", handlers.BookTicket)
 		auth.POST("/bookings/:id/cancel", handlers.CancelBooking)
 		auth.GET("/bookings", handlers.GetBookingHistory)
@@ -78,7 +79,6 @@ func main() {
 			admin.POST("/events", handlers.CreateEvent)
 			admin.PUT("/events/:id", handlers.UpdateEvent)
 			admin.GET("/analytics", handlers.GetAnalytics)
-			admin.GET("/events/popular", handlers.GetPopularEvents)
 			admin.GET("events/capacity_utilization", handlers.GetCapacityUtilization)
 		}
 	}
