@@ -78,6 +78,8 @@ func main() {
 			admin.POST("/events", handlers.CreateEvent)
 			admin.PUT("/events/:id", handlers.UpdateEvent)
 			admin.GET("/analytics", handlers.GetAnalytics)
+			admin.GET("/events/popular", handlers.GetPopularEvents)
+			admin.GET("events/capacity_utilization", handlers.GetCapacityUtilization)
 		}
 	}
 
