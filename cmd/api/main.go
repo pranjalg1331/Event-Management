@@ -53,9 +53,6 @@ func main() {
 	redisclient.InitRedis(redisURL, redisPassword)
 	log.Println("Redis connected!")
 
-	// run periodic check for expired reservations
-	go redisclient.RunJanitor()
-
 	services.StartPriceScheduler(db)
 
 	// ------------------------

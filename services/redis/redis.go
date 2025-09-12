@@ -189,52 +189,34 @@ func CancelReservation(reservationID string, userID uint) error {
     return err
 }
 
-// RunJanitor periodically checks for expired reservations and cancels them
-func RunJanitor() {
-    ticker := time.NewTicker(24 * time.Hour)
-    defer ticker.Stop()
-
-    for range ticker.C {
-        now := time.Now().Unix()
-
-        // scan all reservation sets: reservations:<event_id>
-        iter := rdb.Scan(ctx, 0, "reservations:*", 0).Iterator()
-        for iter.Next(ctx) {
-            zKey := iter.Val()
-
-            // find expired reservations
-            expired, err := rdb.ZRangeByScore(ctx, zKey, &redis.ZRangeBy{
-                Min: "0",
-                Max: fmt.Sprintf("%d", now),
-            }).Result()
+func CleanupExpiredReservations() {
+    now := time.Now().Unix()
+    iter := rdb.Scan(ctx, 0, "reservations:*", 0).Iterator()
+    for iter.Next(ctx) {
+        zKey := iter.Val()
+        expired, err := rdb.ZRangeByScore(ctx, zKey, &redis.ZRangeBy{
+            Min: "0",
+            Max: fmt.Sprintf("%d", now),
+        }).Result()
+        if err != nil {
+            log.Println("janitor scan error:", err)
+            continue
+        }
+        for _, resID := range expired {
+            resKey := fmt.Sprintf("reservation:%s", resID)
+            userIDStr, err := rdb.HGet(ctx, resKey, "user_id").Result()
             if err != nil {
-                log.Println("janitor scan error:", err)
                 continue
             }
-
-            for _, resID := range expired {
-                // get user_id from reservation hash
-                resKey := fmt.Sprintf("reservation:%s", resID)
-                userIDStr, err := rdb.HGet(ctx, resKey, "user_id").Result()
-                if err != nil {
-                    if err != redis.Nil {
-                        log.Println("janitor HGet error:", err)
-                    }
-                    continue
-                }
-                userID, _ := strconv.ParseUint(userIDStr, 10, 64)
-
-                // reuse existing cancel logic
-                if err := CancelReservation(resID, uint(userID)); err != nil {
-                    log.Printf("janitor failed to cancel %s: %v\n", resID, err)
-                } else {
-                    log.Printf("janitor cancelled expired reservation %s\n", resID)
-                }
+            userID, _ := strconv.ParseUint(userIDStr, 10, 64)
+            if err := CancelReservation(resID, uint(userID)); err != nil {
+                log.Printf("janitor failed to cancel %s: %v\n", resID, err)
+            } else {
+                log.Printf("janitor cancelled expired reservation %s\n", resID)
             }
         }
-        if err := iter.Err(); err != nil {
-            log.Println("janitor iteration error:", err)
-        }
+    }
+    if err := iter.Err(); err != nil {
+        log.Println("janitor iteration error:", err)
     }
 }
-
