@@ -3,7 +3,6 @@ package services
 
 import (
 	"fmt"
-	"log"
 	"time"
 
 	"github.com/pranjalg1331/event-management/models"
@@ -90,16 +89,3 @@ func applyPricingRules(e models.Event, utilization float64,isPopular bool) float
 }
 
 
-// services/pricing.go
-func StartPriceScheduler(db *gorm.DB) {
-    ticker := time.NewTicker(6 * time.Hour)
-    go func() {
-        for {
-            <-ticker.C
-            log.Println("Running dynamic pricing update...")
-            if err := AdjustEventPrices(db); err != nil {
-                log.Printf("Dynamic pricing failed: %v", err)
-            }
-        }
-    }()
-}

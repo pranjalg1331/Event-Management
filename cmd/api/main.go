@@ -10,7 +10,6 @@ import (
 	"github.com/pranjalg1331/event-management/handlers"
 	"github.com/pranjalg1331/event-management/middleware"
 	"github.com/pranjalg1331/event-management/models"
-	"github.com/pranjalg1331/event-management/services"
 	redisclient "github.com/pranjalg1331/event-management/services/redis"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
@@ -52,8 +51,6 @@ func main() {
 	
 	redisclient.InitRedis(redisURL, redisPassword)
 	log.Println("Redis connected!")
-
-	services.StartPriceScheduler(db)
 
 	// ------------------------
 	// 3️⃣ Setup Gin routes
