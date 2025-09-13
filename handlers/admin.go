@@ -12,6 +12,7 @@ import (
 
 
 // CreateEvent creates a new event and syncs Redis available seats
+// CreateEvent creates a new event and syncs Redis available seats
 func CreateEvent(c *gin.Context) {
 	var req struct {
 		Name      string    `json:"name" binding:"required"`
@@ -19,6 +20,8 @@ func CreateEvent(c *gin.Context) {
 		StartTime time.Time `json:"start_time" binding:"required"`
 		EndTime   time.Time `json:"end_time" binding:"required"`
 		Capacity  uint      `json:"capacity" binding:"required"`
+		Price     float64   `json:"price" binding:"required"`
+		BasePrice float64   `json:"base_price" binding:"required"`
 	}
 
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -32,6 +35,8 @@ func CreateEvent(c *gin.Context) {
 		StartTime: req.StartTime,
 		EndTime:   req.EndTime,
 		Capacity:  req.Capacity,
+		Price:     req.Price,
+		BasePrice: req.BasePrice,
 	}
 
 	if err := db.Create(&event).Error; err != nil {
@@ -46,6 +51,7 @@ func CreateEvent(c *gin.Context) {
 
 	c.JSON(http.StatusCreated, event)
 }
+
 
 // UpdateEvent updates an existing event
 func UpdateEvent(c *gin.Context) {
@@ -63,6 +69,8 @@ func UpdateEvent(c *gin.Context) {
 		StartTime time.Time `json:"start_time"`
 		EndTime   time.Time `json:"end_time"`
 		Capacity  uint      `json:"capacity"`
+		Price     float64   `json:"price"`
+		BasePrice float64   `json:"base_price"`
 	}
 
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -88,13 +96,18 @@ func UpdateEvent(c *gin.Context) {
 	if !req.EndTime.IsZero() {
 		event.EndTime = req.EndTime
 	}
-
 	if req.Capacity > 0 {
 		event.Capacity = req.Capacity
 		if err := redisclient.SyncEventCapacity(event.ID, event.Capacity, event.BookedCount); err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to sync Redis"})
 			return
 		}
+	}
+	if req.Price > 0 {
+		event.Price = req.Price
+	}
+	if req.BasePrice > 0 {
+		event.BasePrice = req.BasePrice
 	}
 
 	if err := db.Save(&event).Error; err != nil {
