@@ -71,37 +71,43 @@ func ReserveSeat(eventID uint, userID uint, ttl time.Duration, idempotencyKey st
     resID := uuid.New().String()
     resKey := fmt.Sprintf("reservation:%s", resID)
     zKey := fmt.Sprintf("reservations:%d", eventID)
+    idempotencyKeyRedis := fmt.Sprintf("idempotency:%d:%s", eventID, idempotencyKey)
     expiresAt := time.Now().Add(ttl).Unix()
 
     script := `
+    -- Check if idempotency key already exists
     local existing = redis.call('GET', KEYS[4])
     if existing then
         local exp = redis.call('HGET', 'reservation:' .. existing, 'expires_at')
         return {existing, exp}
     end
+
+    -- Check availability
     local avail = redis.call('GET', KEYS[1])
     if not avail or tonumber(avail) <= 0 then
         return 'SOLD_OUT'
     end
+
+    -- Reserve seat
     redis.call('DECR', KEYS[1])
     redis.call('HSET', KEYS[2],
         'user_id', ARGV[1],
         'event_id', ARGV[2],
         'status', 'reserved',
-        'expires_at', ARGV[3],
-        'idempotency_key', ARGV[4]
+        'expires_at', ARGV[3]
     )
-    redis.call('ZADD', KEYS[3], ARGV[3], ARGV[5])
-    return ARGV[5]
+    redis.call('ZADD', KEYS[3], ARGV[3], ARGV[4])
+    redis.call('SET', KEYS[4], ARGV[4], 'EX', ARGV[5]) -- map idempotency key -> reservation ID
+    return ARGV[4]
     `
 
     result, err := rdb.Eval(ctx, script,
-        []string{availKey, resKey, zKey},
+        []string{availKey, resKey, zKey, idempotencyKeyRedis}, // 4 keys
         fmt.Sprint(userID),
         fmt.Sprint(eventID),
         fmt.Sprint(expiresAt),
-        idempotencyKey,
         resID,
+        int(ttl.Seconds()),
     ).Result()
 
     if result == "SOLD_OUT" {
@@ -114,6 +120,7 @@ func ReserveSeat(eventID uint, userID uint, ttl time.Duration, idempotencyKey st
 
     return fmt.Sprint(result), time.Unix(expiresAt, 0), nil
 }
+
 
 // ConfirmReservation validates reservation and removes it atomically.
 // Returns userID and eventID for DB persistence.
